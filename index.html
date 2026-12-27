@@ -71,73 +71,146 @@
   <script type="module">
     import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
-    // --- Web Audio: Yağmur + Telsiz Cızırtısı + Gizemli Darbe ---
-    let audioCtx = null, staticGain = null, rainGain = null;
+    // --- Temiz Web Audio (Kırpmasız Yağmur + Yumuşak Ambience + Kısa Telsiz Klik) ---
+    let audioCtx = null, rainGain = null, pulseGain = null;
     function initAudio() {
       if (audioCtx) return;
       const Ctx = window.AudioContext || window.webkitAudioContext;
       audioCtx = new Ctx();
 
-      const bufferSize = audioCtx.sampleRate * 2;
+      // Yumuşak yağmur (bandpass + düşük kazanç)
+      const bufferSize = audioCtx.sampleRate * 3;
       const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
-      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      let lastOut = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        const white = Math.random() * 2 - 1;
+        data[i] = (lastOut + 0.08 * white) / 1.08;
+        lastOut = data[i];
+        data[i] *= 2.4;
+      }
 
       const rainSrc = audioCtx.createBufferSource();
       rainSrc.buffer = noiseBuffer;
       rainSrc.loop = true;
       const rainFilter = audioCtx.createBiquadFilter();
       rainFilter.type = 'bandpass';
-      rainFilter.frequency.value = 1400;
+      rainFilter.frequency.value = 950;
+      rainFilter.Q.value = 0.7;
       rainGain = audioCtx.createGain();
-      rainGain.gain.value = 0.045;
+      rainGain.gain.value = 0.03;
       rainSrc.connect(rainFilter).connect(rainGain).connect(audioCtx.destination);
       rainSrc.start();
 
-      const staticSrc = audioCtx.createBufferSource();
-      staticSrc.buffer = noiseBuffer;
-      staticSrc.loop = true;
-      const staticFilter = audioCtx.createBiquadFilter();
-      staticFilter.type = 'highpass';
-      staticFilter.frequency.value = 2200;
-      staticGain = audioCtx.createGain();
-      staticGain.gain.value = 0.0;
-      staticSrc.connect(staticFilter).connect(staticGain).connect(audioCtx.destination);
-      staticSrc.start();
+      // Düşük gerilim uğultusu (sine)
+      const drone = audioCtx.createOscillator();
+      drone.type = 'sine';
+      drone.frequency.value = 58;
+      pulseGain = audioCtx.createGain();
+      pulseGain.gain.value = 0.015;
+      drone.connect(pulseGain).connect(audioCtx.destination);
+      drone.start();
     }
 
-    function playStaticBurst(duration = 0.25, level = 0.14) {
-      if (!audioCtx || !staticGain) return;
-      const now = audioCtx.currentTime;
-      staticGain.gain.cancelScheduledValues(now);
-      staticGain.gain.setValueAtTime(level, now);
-      staticGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-    }
-
-    function playWhisperTone(freq = 165) {
+    function playRadioClick(duration = 0.09, level = 0.04) {
       if (!audioCtx) return;
       const now = audioCtx.currentTime;
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(freq, now);
-      osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.9);
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = 'lowpass';
-      filter.frequency.value = 420;
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.06, now + 0.12);
-      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.95);
-      osc.connect(filter).connect(g).connect(audioCtx.destination);
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1150, now);
+      osc.frequency.exponentialRampToValueAtTime(420, now + duration);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(level, now + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+      osc.connect(g).connect(audioCtx.destination);
       osc.start(now);
-      osc.stop(now + 1.0);
+      osc.stop(now + duration + 0.02);
+    }
+
+    function playSoftPulse(freq = 130, level = 0.035) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.75, now + 0.55);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(level, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.6);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.65);
+    }
+
+    // --- Procedural Bina & Asfalt Dokuları ---
+    function makeBuildingTexture(baseHex, litChance = 0.22, tintHex = '#c9d89c') {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 512, 512);
+
+      // Kir & yosun lekeleri
+      for (let i = 0; i < 420; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const r = 4 + Math.random() * 24;
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(20,26,22,0.14)' : 'rgba(68,84,62,0.12)';
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      }
+
+      // Kat çizgileri ve pencere ızgarası
+      const cols = 6, rows = 8;
+      const padX = 22, padY = 24;
+      const cellW = (512 - padX * (cols + 1)) / cols;
+      const cellH = (512 - padY * (rows + 1)) / rows;
+      for (let r = 0; r < rows; r++) {
+        const y = padY + r * (cellH + padY);
+        ctx.fillStyle = 'rgba(18,22,20,0.45)';
+        ctx.fillRect(0, y + cellH + padY * 0.45, 512, 4);
+        for (let cl = 0; cl < cols; cl++) {
+          const x = padX + cl * (cellW + padX);
+          ctx.fillStyle = '#151917';
+          ctx.fillRect(x - 3, y - 3, cellW + 6, cellH + 6);
+          const lit = Math.random() < litChance;
+          ctx.fillStyle = lit ? tintHex : '#26302c';
+          ctx.fillRect(x, y, cellW, cellH);
+          ctx.fillStyle = 'rgba(15,18,16,0.65)';
+          ctx.fillRect(x + cellW * 0.47, y, 3, cellH);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2);
+      return tex;
+    }
+
+    function makeRoadTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#2d3233';
+      ctx.fillRect(0, 0, 256, 512);
+      for (let i = 0; i < 900; i++) {
+        ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,255,255,0.03)' : 'rgba(0,0,0,0.08)';
+        ctx.fillRect(Math.random() * 256, Math.random() * 512, 3, 3);
+      }
+      ctx.fillStyle = 'rgba(195,185,135,0.45)';
+      for (let y = 16; y < 512; y += 64) ctx.fillRect(125, y, 6, 34);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 14);
+      return tex;
     }
 
     // --- Sahne ve Sis ---
     const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x47524c);
+    const fogColor = new THREE.Color(0x4a554f);
     scene.background = fogColor;
-    scene.fog = new THREE.FogExp2(0x47524c, 0.022);
+    scene.fog = new THREE.FogExp2(0x4a554f, 0.02);
 
     const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
     camera.position.set(0, 1.7, 46);
@@ -147,15 +220,15 @@
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     document.body.appendChild(renderer.domElement);
 
-    const hemi = new THREE.HemisphereLight(0x9fb0a2, 0x262b24, 0.9);
+    const hemi = new THREE.HemisphereLight(0xa6b8a8, 0x2a3128, 1.0);
     scene.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(0xd5dfd2, 0.75);
+    const dirLight = new THREE.DirectionalLight(0xdce6d8, 0.85);
     dirLight.position.set(30, 50, 24);
     scene.add(dirLight);
 
     // El feneri
-    const flashlight = new THREE.SpotLight(0xfff1cf, 3.8, 46, Math.PI / 6.2, 0.48, 1.25);
+    const flashlight = new THREE.SpotLight(0xfff1cf, 4.0, 48, Math.PI / 6.2, 0.48, 1.25);
     flashlight.position.set(0.26, -0.18, 0);
     const targetObj = new THREE.Object3D();
     targetObj.position.set(0.26, -0.25, -12);
@@ -177,102 +250,124 @@
     scene.add(camera);
 
     // Zemin & Cadde + Yan Sokaklar
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: 0x364132, roughness: 0.96 }));
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: 0x3b4736, roughness: 0.96 }));
     ground.rotation.x = -Math.PI / 2;
     scene.add(ground);
 
-    const roadMat = new THREE.MeshStandardMaterial({ color: 0x2f3334, roughness: 0.92 });
+    const roadTex = makeRoadTexture();
+    const roadMat = new THREE.MeshStandardMaterial({ map: roadTex, roughness: 0.92 });
     const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(12, 160), roadMat);
     mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.y = 0.02;
     scene.add(mainRoad);
 
-    const crossRoad1 = new THREE.Mesh(new THREE.PlaneGeometry(130, 10), roadMat);
+    const crossRoad1 = new THREE.Mesh(new THREE.PlaneGeometry(130, 10), new THREE.MeshStandardMaterial({ color: 0x2e3334, roughness: 0.92 }));
     crossRoad1.rotation.x = -Math.PI / 2; crossRoad1.position.set(0, 0.02, 4);
     scene.add(crossRoad1);
 
-    const crossRoad2 = new THREE.Mesh(new THREE.PlaneGeometry(130, 10), roadMat);
+    const crossRoad2 = new THREE.Mesh(new THREE.PlaneGeometry(130, 10), new THREE.MeshStandardMaterial({ color: 0x2e3334, roughness: 0.92 }));
     crossRoad2.rotation.x = -Math.PI / 2; crossRoad2.position.set(0, 0.02, -34);
     scene.add(crossRoad2);
 
+    const texA = makeBuildingTexture('#545d56', 0.25, '#d9d09c');
+    const texB = makeBuildingTexture('#49524c', 0.14, '#9fd6a8');
+    const roofMat = new THREE.MeshStandardMaterial({ color: 0x252a27, roughness: 0.95 });
+
     const colliders = [];
-    function addBox(x, y, z, w, h, d, color = 0x4c534d) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.92 }));
+    function addBuilding(x, z, w, h, d, tex) {
+      const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, h / 2, z);
+      scene.add(m);
+      const ledge = new THREE.Mesh(new THREE.BoxGeometry(w + 0.8, 0.6, d + 0.8), roofMat);
+      ledge.position.set(x, h + 0.3, z);
+      scene.add(ledge);
+      colliders.push({ x, z, w, d });
+    }
+
+    function addBox(x, y, z, w, h, d, color = 0x3b403c) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }));
       m.position.set(x, y, z);
       scene.add(m);
       colliders.push({ x, z, w, d });
       return m;
     }
 
-    // Şehir blokları (kavşakları açık bırakarak)
+    // Şehir blokları
     const blockCoords = [
-      [-16, 26, 16, 15, 16], [16, 26, 16, 15, 16],
-      [-16, -15, 16, 18, 22], [16, -15, 16, 18, 22],
-      [-38, 24, 15, 13, 18], [38, 24, 15, 13, 18],
-      [-38, -15, 15, 14, 22], [38, -15, 15, 14, 22],
-      [-16, -54, 16, 16, 18], [16, -54, 16, 16, 18]
+      [-16, 26, 16, 15, 16, texA], [16, 26, 16, 14, 16, texB],
+      [-16, -15, 16, 18, 22, texB], [16, -15, 16, 17, 22, texA],
+      [-38, 24, 15, 13, 18, texB], [38, 24, 15, 13, 18, texA],
+      [-38, -15, 15, 14, 22, texA], [38, -15, 15, 15, 22, texB],
+      [-16, -54, 16, 16, 18, texA], [16, -54, 16, 16, 18, texB]
     ];
-    blockCoords.forEach(([x, z, w, h, d], idx) => addBox(x, h / 2, z, w, h, d, idx % 2 === 0 ? 0x4a514b : 0x3f4641));
+    blockCoords.forEach(([x, z, w, h, d, tex]) => addBuilding(x, z, w, h, d, tex));
 
-    // Sokak lambaları
+    // Sokak lambaları (direk + başlık + ışık)
     [[-6.5, 22], [6.5, 10], [-6.5, -12], [6.5, -24]].forEach(([x, z]) => {
-      addBox(x, 2.6, z, 0.25, 5.2, 0.25, 0x262928);
-      const bulb = new THREE.PointLight(0xffcf88, 1.3, 16, 1.8);
-      bulb.position.set(x, 5.1, z);
+      addBox(x, 2.6, z, 0.22, 5.2, 0.22, 0x222624);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.22, 0.35), new THREE.MeshBasicMaterial({ color: 0xffd796 }));
+      head.position.set(x > 0 ? x - 0.35 : x + 0.35, 5.25, z);
+      scene.add(head);
+      const bulb = new THREE.PointLight(0xffcf88, 1.35, 17, 1.8);
+      bulb.position.set(head.position.x, 5.0, z);
       scene.add(bulb);
     });
 
-    // --- İçine Girilebilir Bina 1: Kırık Camlı Eczane (Batı yan sokak) ---
-    function buildEnterableRoom(cx, cz, w, d, h, doorSide = 'east', lightColor = 0x99d6a3) {
+    // Paslı araç silüetleri
+    [[ -2.4, 28, 0.12 ], [ 2.6, 14, -0.18 ], [ -2.2, -16, 0.08 ]].forEach(([x, z, rot], i) => {
+      const car = addBox(x, 0.72, z, 2.2, 1.35, 4.3, i === 0 ? 0x7a6b29 : i === 1 ? 0x5c3b35 : 0x3b4e54);
+      car.rotation.y = rot;
+    });
+
+    // --- İçine Girilebilir Binalar ---
+    function buildEnterableRoom(cx, cz, w, d, h, doorSide = 'east', lightColor = 0x79e088) {
       const t = 0.8;
-      const mat = 0x383d39;
-      // Arka ve yan duvarlar
-      addBox(cx, h / 2, cz - d / 2, w, h, t, mat);
-      addBox(cx, h / 2, cz + d / 2, w, h, t, mat);
-      if (doorSide !== 'west') addBox(cx - w / 2, h / 2, cz, t, h, d, mat);
-      if (doorSide !== 'east') addBox(cx + w / 2, h / 2, cz, t, h, d, mat);
-      // Kapı açıklığı olan duvar (iki parça)
+      const wallTex = makeBuildingTexture('#3f4641', 0.08, lightColor === 0x79e088 ? '#79e088' : '#e09679');
+      const mat = new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.92 });
+      const addWall = (x, z, ww, dd) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(ww, h, dd), mat);
+        m.position.set(x, h / 2, z);
+        scene.add(m);
+        colliders.push({ x, z, w: ww, d: dd });
+      };
+      addWall(cx, cz - d / 2, w, t);
+      addWall(cx, cz + d / 2, w, t);
+      if (doorSide !== 'west') addWall(cx - w / 2, cz, t, d);
+      if (doorSide !== 'east') addWall(cx + w / 2, cz, t, d);
+      const seg = (d - 3.8) / 2;
       if (doorSide === 'east') {
-        const seg = (d - 3.6) / 2;
-        addBox(cx + w / 2, h / 2, cz - d / 2 + seg / 2, t, h, seg, mat);
-        addBox(cx + w / 2, h / 2, cz + d / 2 - seg / 2, t, h, seg, mat);
+        addWall(cx + w / 2, cz - d / 2 + seg / 2, t, seg);
+        addWall(cx + w / 2, cz + d / 2 - seg / 2, t, seg);
       } else {
-        const seg = (d - 3.6) / 2;
-        addBox(cx - w / 2, h / 2, cz - d / 2 + seg / 2, t, h, seg, mat);
-        addBox(cx - w / 2, h / 2, cz + d / 2 - seg / 2, t, h, seg, mat);
+        addWall(cx - w / 2, cz - d / 2 + seg / 2, t, seg);
+        addWall(cx - w / 2, cz + d / 2 - seg / 2, t, seg);
       }
-      // Tavan
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.5, d + 1), new THREE.MeshStandardMaterial({ color: 0x252926 }));
-      roof.position.set(cx, h + 0.25, cz);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.6, d + 1), roofMat);
+      roof.position.set(cx, h + 0.3, cz);
       scene.add(roof);
 
-      const innerLight = new THREE.PointLight(lightColor, 1.4, 12, 1.8);
+      const innerLight = new THREE.PointLight(lightColor, 1.5, 13, 1.8);
       innerLight.position.set(cx, h - 0.8, cz);
       scene.add(innerLight);
     }
 
-    buildEnterableRoom(-24, 4, 10, 10, 4.2, 'east', 0x79e088);   // Kayıt #1
-    buildEnterableRoom(24, -34, 11, 11, 4.4, 'west', 0xe09679);  // Kayıt #2
+    buildEnterableRoom(-24, 4, 10, 10, 4.4, 'east', 0x79e088);
+    buildEnterableRoom(24, -34, 11, 11, 4.6, 'west', 0xe09679);
 
-    // İpuçları / Kayıt Objeleri
+    // Kayıt Objeleri
     const pickups = [
-      { id: 'rec1', name: 'Kayıt #1: Eczane Bandı', pos: new THREE.Vector3(-25, 1.1, 4), collected: false, msg: 'Helen (5.450): İlk bandı buldun! Saat 03:00’te doğudaki santral kapısı açıldı.' },
+      { id: 'rec1', name: 'Kayıt #1: Eczane Bandı', pos: new THREE.Vector3(-25, 1.1, 4), collected: false, msg: 'Helen (5.450): İlk bandı buldun! Doğudaki santral kapısı açık.' },
       { id: 'rec2', name: 'Kayıt #2: Santral Anahtarı', pos: new THREE.Vector3(25, 1.1, -34), collected: false, msg: 'Kayıt #2: "Kimse dışarı çıkmasın, ses ışığa geliyor." Çıkış sinyali kilitlendi!' }
     ];
     const pickupMeshes = pickups.map(p => {
-      const mesh = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.45, 0),
-        new THREE.MeshBasicMaterial({ color: 0x79e088, wireframe: true })
-      );
+      const mesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), new THREE.MeshBasicMaterial({ color: 0x79e088, wireframe: true }));
       mesh.position.copy(p.pos);
       scene.add(mesh);
       return mesh;
     });
 
-    // Dolaşan Gölge Varlık (yaklaşınca fısıltı ve hasar)
-    const stalker = new THREE.Mesh(
-      new THREE.CapsuleGeometry(0.45, 1.2, 4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x1b1d1c, roughness: 1 })
-    );
+    // Dolaşan Gölge Varlık
+    const stalker = new THREE.Mesh(new THREE.CapsuleGeometry(0.45, 1.2, 4, 8), new THREE.MeshStandardMaterial({ color: 0x181a19, roughness: 1 }));
     stalker.position.set(0, 1.05, -18);
     scene.add(stalker);
 
@@ -331,16 +426,16 @@
 
     document.getElementById('btn-start').addEventListener('click', () => {
       initAudio();
-      playStaticBurst(0.3, 0.12);
+      playRadioClick(0.12, 0.045);
       document.getElementById('start-overlay').style.display = 'none';
     });
 
     const btnLight = document.getElementById('btn-light');
     btnLight.addEventListener('click', () => {
       flashlightOn = !flashlightOn;
-      flashlight.intensity = flashlightOn ? 3.8 : 0;
+      flashlight.intensity = flashlightOn ? 4.0 : 0;
       btnLight.textContent = flashlightOn ? 'FENER: AÇIK' : 'FENER: KAPALI';
-      playStaticBurst(0.06, 0.05);
+      playRadioClick(0.05, 0.025);
     });
 
     const frequencies = [
@@ -353,7 +448,7 @@
       const [f, txt] = frequencies[freqIdx];
       document.getElementById('radio-freq').textContent = `TELSİZ • ${f}`;
       document.getElementById('radio-text').textContent = txt;
-      playStaticBurst(0.28, 0.15);
+      playRadioClick(0.14, 0.045);
     });
 
     function getNearestPickup() {
@@ -380,8 +475,7 @@
       p.collected = true;
       pickupMeshes[idx].visible = false;
       document.getElementById('radio-text').textContent = p.msg;
-      playWhisperTone(190);
-      playStaticBurst(0.22, 0.12);
+      playSoftPulse(195, 0.04);
       updateProgressUI();
     }
     document.getElementById('btn-interact').addEventListener('click', interact);
@@ -422,40 +516,36 @@
       stamina = Math.max(0, Math.min(100, stamina + (moving ? -7 * dt : 15 * dt)));
       document.getElementById('st-bar').style.width = stamina + '%';
 
-      // Bina içi / dış mekan geçişi
       const inWestRoom = Math.abs(camera.position.x + 24) < 4.5 && Math.abs(camera.position.z - 4) < 4.5;
       const inEastRoom = Math.abs(camera.position.x - 24) < 5 && Math.abs(camera.position.z + 34) < 5;
       const indoors = inWestRoom || inEastRoom;
       currentZone = inWestRoom ? 'ECZANE İÇİ' : inEastRoom ? 'SANTRAL İÇİ' : 'ŞEHİR SOKAKLARI';
-      hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, indoors ? 0.16 : 0.9, 0.06);
-      if (rainGain) rainGain.gain.value = indoors ? 0.01 : 0.045;
+      hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, indoors ? 0.18 : 1.0, 0.06);
+      if (rainGain) rainGain.gain.value = indoors ? 0.008 : 0.03;
 
-      // Yakınlaşan gölge varlık
       const toPlayer = new THREE.Vector3().subVectors(camera.position, stalker.position);
       toPlayer.y = 0;
       const dist = toPlayer.length();
       if (dist > 2.2 && dist < 48) {
         toPlayer.normalize();
-        stalker.position.addScaledVector(toPlayer, 2.1 * dt);
+        stalker.position.addScaledVector(toPlayer, 2.0 * dt);
       }
       stalker.position.y = 1.05 + Math.sin(t * 4) * 0.08;
       stalkerCooldown = Math.max(0, stalkerCooldown - dt);
       if (dist < 2.6 && stalkerCooldown === 0) {
         hp = Math.max(0, hp - 18);
-        stalkerCooldown = 1.8;
-        playWhisperTone(110);
-        playStaticBurst(0.35, 0.22);
+        stalkerCooldown = 2.2;
+        playSoftPulse(95, 0.05);
+        playRadioClick(0.1, 0.04);
         document.getElementById('radio-text').textContent = 'UYARI: Yakınında bir gölge var! Feneri kapatıp uzaklaş.';
       }
-      if (staticGain && dist < 14) {
-        staticGain.gain.value = Math.max(staticGain.gain.value, (1 - dist / 14) * 0.08);
-      } else if (staticGain) {
-        staticGain.gain.value = THREE.MathUtils.lerp(staticGain.gain.value, 0, 0.05);
+      if (pulseGain) {
+        const targetPulse = dist < 13 ? 0.015 + (1 - dist / 13) * 0.035 : 0.015;
+        pulseGain.gain.value = THREE.MathUtils.lerp(pulseGain.gain.value, targetPulse, 0.05);
       }
 
       document.getElementById('hp-bar').style.width = hp + '%';
 
-      // Objeler & etkileşim istemi
       pickupMeshes.forEach((m, i) => { if (!pickups[i].collected) { m.rotation.y += dt * 1.4; m.position.y = pickups[i].pos.y + Math.sin(t * 2.5 + i) * 0.12; } });
       const nearIdx = getNearestPickup();
       const promptEl = document.getElementById('prompt');
@@ -466,7 +556,6 @@
         promptEl.style.display = 'none';
       }
 
-      // Yağmur
       const posAttr = rainGeo.getAttribute('position');
       for (let i = 0; i < rainCount; i++) {
         let y = posAttr.getY(i) - 25 * dt;
