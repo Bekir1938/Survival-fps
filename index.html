@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Survival FPS - Gizemli Dünya</title>
+  <style>
+    * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d0e; font-family: system-ui, -apple-system, sans-serif; color: #e8ece8; }
+    #hud-top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; z-index: 10; }
+    .bar-wrap { width: 150px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 6px; font-size: 11px; }
+    .bar { height: 6px; border-radius: 4px; margin-top: 4px; }
+    #hp-bar { width: 100%; background: #c93b3b; }
+    #st-bar { width: 100%; background: #4da36b; }
+    #radio-box { position: fixed; left: 12px; right: 12px; bottom: 132px; background: rgba(12, 16, 14, 0.82); border: 1px solid rgba(130, 210, 140, 0.35); border-left: 4px solid #79e088; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.35; z-index: 10; pointer-events: none; }
+    #radio-freq { color: #79e088; font-weight: 700; font-size: 11px; letter-spacing: 0.6px; margin-bottom: 2px; }
+    #joy-zone { position: fixed; left: 18px; bottom: 18px; width: 108px; height: 108px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); z-index: 12; }
+    #joy-knob { position: absolute; left: 34px; top: 34px; width: 40px; height: 40px; border-radius: 50%; background: rgba(235,240,235,0.45); }
+    #actions { position: fixed; right: 18px; bottom: 22px; display: flex; flex-direction: column; gap: 10px; z-index: 12; }
+    .btn { padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(18, 22, 20, 0.82); color: #f1f5f1; font-size: 13px; font-weight: 600; }
+    .btn:active { transform: scale(0.96); background: rgba(90, 120, 95, 0.65); }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.55); pointer-events: none; z-index: 9; }
+  </style>
+</head>
+<body>
+  <div id="hud-top">
+    <div class="bar-wrap">
+      <div>CAN</div><div id="hp-bar" class="bar"></div>
+      <div style="margin-top:6px;">DAYANIKLILIK</div><div id="st-bar" class="bar"></div>
+    </div>
+    <div class="bar-wrap" style="width:auto; text-align:right;">
+      <div id="zone-label">SOKAK: TERK EDİLMİŞ CADDE</div>
+      <div id="hint-label" style="color:#b7c4b8; margin-top:4px;">Sağ tarafı sürükle: Bak</div>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+
+  <div id="radio-box">
+    <div id="radio-freq">TELSİZ • 5.450 MHz</div>
+    <div id="radio-text">Helen: Duyuyor musun? Kuzeydeki binanın ışıkları yanıp sönüyor... içeri girmeden önce fenerini kontrol et.</div>
+  </div>
+
+  <div id="joy-zone"><div id="joy-knob"></div></div>
+  <div id="actions">
+    <button id="btn-light" class="btn">FENER: AÇIK</button>
+    <button id="btn-radio" class="btn">TELSİZ SİNYAL</button>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+    const scene = new THREE.Scene();
+    const fogColor = new THREE.Color(0x525c56);
+    scene.background = fogColor;
+    scene.fog = new THREE.FogExp2(0x525c56, 0.024);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
+    camera.position.set(0, 1.7, 36);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
+    document.body.appendChild(renderer.domElement);
+
+    // Işıklar
+    const hemi = new THREE.HemisphereLight(0x9fb0a2, 0x2c3029, 0.95);
+    scene.add(hemi);
+
+    const dirLight = new THREE.DirectionalLight(0xd8e2d5, 0.8);
+    dirLight.position.set(25, 45, 20);
+    scene.add(dirLight);
+
+    // El feneri (FPS kamera ucunda)
+    const flashlight = new THREE.SpotLight(0xfff4d6, 3.2, 42, Math.PI / 6, 0.45, 1.2);
+    flashlight.position.set(0.28, -0.18, 0);
+    const targetObj = new THREE.Object3D();
+    targetObj.position.set(0.28, -0.25, -10);
+    camera.add(flashlight);
+    camera.add(targetObj);
+    flashlight.target = targetObj;
+    scene.add(camera);
+
+    // Sağ elde basit telsiz modeli
+    const radioGroup = new THREE.Group();
+    const radioBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.14, 0.28, 0.07),
+      new THREE.MeshStandardMaterial({ color: 0x2b302c, roughness: 0.8 })
+    );
+    const radioScreen = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.09, 0.06),
+      new THREE.MeshBasicMaterial({ color: 0x79e088 })
+    );
+    radioScreen.position.set(0, 0.06, 0.036);
+    const antenna = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.008, 0.012, 0.28, 6),
+      new THREE.MeshStandardMaterial({ color: 0x161816 })
+    );
+    antenna.position.set(0.04, 0.26, 0);
+    radioGroup.add(radioBody, radioScreen, antenna);
+    radioGroup.position.set(0.38, -0.34, -0.65);
+    radioGroup.rotation.set(0.12, -0.25, 0.08);
+    camera.add(radioGroup);
+
+    // Zemin (cadde + çimenlik)
+    const ground = new THREE.Mesh(
+      new THREE.PlaneGeometry(140, 140),
+      new THREE.MeshStandardMaterial({ color: 0x3b4536, roughness: 0.95 })
+    );
+    ground.rotation.x = -Math.PI / 2;
+    scene.add(ground);
+
+    const road = new THREE.Mesh(
+      new THREE.PlaneGeometry(11, 120),
+      new THREE.MeshStandardMaterial({ color: 0x343738, roughness: 0.9 })
+    );
+    road.rotation.x = -Math.PI / 2;
+    road.position.y = 0.02;
+    scene.add(road);
+
+    // Terk edilmiş binalar
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x4c524d, roughness: 0.9 });
+    const colliders = [];
+    for (let i = -4; i <= 4; i++) {
+      const hL = 12 + ((Math.abs(i * 7) % 9));
+      const bL = new THREE.Mesh(new THREE.BoxGeometry(12, hL, 11), wallMat);
+      bL.position.set(-13, hL / 2, i * 14);
+      scene.add(bL);
+      colliders.push({ x: bL.position.x, z: bL.position.z, w: 12, d: 11 });
+
+      const hR = 11 + ((Math.abs(i * 5 + 3) % 10));
+      const bR = new THREE.Mesh(new THREE.BoxGeometry(12, hR, 11), wallMat);
+      bR.position.set(13, hR / 2, i * 14);
+      scene.add(bR);
+      colliders.push({ x: bR.position.x, z: bR.position.z, w: 12, d: 11 });
+    }
+
+    // Paslı araçlar ve barikatlar
+    const carColors = [0x8b7b2b, 0x5c3a34, 0x3a4d54];
+    for (let i = 0; i < 4; i++) {
+      const car = new THREE.Mesh(
+        new THREE.BoxGeometry(2.3, 1.4, 4.4),
+        new THREE.MeshStandardMaterial({ color: carColors[i % carColors.length], roughness: 0.85 })
+      );
+      car.position.set(i % 2 === 0 ? -2.2 : 2.3, 0.7, 24 - i * 18);
+      car.rotation.y = (i - 1.5) * 0.14;
+      scene.add(car);
+      colliders.push({ x: car.position.x, z: car.position.z, w: 2.3, d: 4.4 });
+    }
+
+    // Karanlık sığınak/bina girişi (kuzeyde)
+    const shelter = new THREE.Mesh(
+      new THREE.BoxGeometry(10, 5, 10),
+      new THREE.MeshStandardMaterial({ color: 0x252826, roughness: 0.95 })
+    );
+    shelter.position.set(0, 2.5, -24);
+    scene.add(shelter);
+
+    // Yağmur parçacıkları
+    const rainCount = 900;
+    const rainGeo = new THREE.BufferGeometry();
+    const rainPos = new Float32Array(rainCount * 3);
+    for (let i = 0; i < rainCount; i++) {
+      rainPos[i * 3] = (Math.random() - 0.5) * 60;
+      rainPos[i * 3 + 1] = Math.random() * 25;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 60;
+    }
+    rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaab8b2, size: 0.12, transparent: true, opacity: 0.55 }));
+    scene.add(rain);
+
+    // Kontroller
+    let yaw = 0, pitch = 0;
+    let joyX = 0, joyY = 0;
+    let joyTouchId = null, lookTouchId = null, lastLookX = 0, lastLookY = 0;
+    let flashlightOn = true;
+    let stamina = 100;
+
+    const joyZone = document.getElementById('joy-zone');
+    const joyKnob = document.getElementById('joy-knob');
+
+    joyZone.addEventListener('touchstart', (e) => {
+      const t = e.changedTouches[0];
+      joyTouchId = t.identifier;
+    }, { passive: false });
+
+    window.addEventListener('touchstart', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier !== joyTouchId && t.clientX > window.innerWidth * 0.35 && lookTouchId === null) {
+          lookTouchId = t.identifier;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          const r = joyZone.getBoundingClientRect();
+          const cx = r.left + r.width / 2;
+          const cy = r.top + r.height / 2;
+          let dx = t.clientX - cx;
+          let dy = t.clientY - cy;
+          const maxR = 36;
+          const dist = Math.hypot(dx, dy);
+          if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+          joyX = dx / maxR;
+          joyY = dy / maxR;
+        } else if (t.identifier === lookTouchId) {
+          const dx = t.clientX - lastLookX;
+          const dy = t.clientY - lastLookY;
+          lastLookX = t.clientX;
+          lastLookY = t.clientY;
+          yaw -= dx * 0.0055;
+          pitch = Math.max(-1.1, Math.min(1.1, pitch - dy * 0.0045));
+        }
+      }
+    }, { passive: false });
+
+    const endTouch = (e) => {
+      for (const t of e.changedTouches) {
+        if (t.identifier === joyTouchId) {
+          joyTouchId = null; joyX = 0; joyY = 0;
+          joyKnob.style.transform = 'translate(0px, 0px)';
+        }
+        if (t.identifier === lookTouchId) lookTouchId = null;
+      }
+    };
+    window.addEventListener('touchend', endTouch);
+    window.addEventListener('touchcancel', endTouch);
+
+    // Butonlar
+    const btnLight = document.getElementById('btn-light');
+    btnLight.addEventListener('click', () => {
+      flashlightOn = !flashlightOn;
+      flashlight.intensity = flashlightOn ? 3.2 : 0;
+      btnLight.textContent = flashlightOn ? 'FENER: AÇIK' : 'FENER: KAPALI';
+    });
+
+    const lines = [
+      'Helen: Sesimi alıyor musun? Kavşaktan sonra sessiz kal.',
+      'Telsiz (5.450): Hareket algılandı. Sığınak kapısına yaklaşma.',
+      'James: Batarya azalıyor... bir sonraki adımda ne var?'
+    ];
+    let lineIdx = 0;
+    document.getElementById('btn-radio').addEventListener('click', () => {
+      lineIdx = (lineIdx + 1) % lines.length;
+      document.getElementById('radio-text').textContent = lines[lineIdx];
+    });
+
+    function hitsCollider(nx, nz) {
+      const r = 0.65;
+      for (const c of colliders) {
+        if (Math.abs(nx - c.x) < c.w / 2 + r && Math.abs(nz - c.z) < c.d / 2 + r) return true;
+      }
+      return false;
+    }
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+
+      const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+
+      const moving = Math.hypot(joyX, joyY) > 0.08;
+      const speed = moving ? 6.2 : 0;
+      const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
+      const moveVec = new THREE.Vector3()
+        .addScaledVector(forward, -joyY * speed * dt)
+        .addScaledVector(right, joyX * speed * dt);
+
+      const nx = camera.position.x + moveVec.x;
+      const nz = camera.position.z + moveVec.z;
+      if (!hitsCollider(nx, camera.position.z)) camera.position.x = nx;
+      if (!hitsCollider(camera.position.x, nz)) camera.position.z = nz;
+
+      // Adım sallanması & dayanıklılık
+      const t = clock.elapsedTime;
+      camera.position.y = 1.7 + (moving ? Math.sin(t * 11) * 0.06 : 0);
+      radioGroup.position.y = -0.34 + Math.sin(t * 2.2) * 0.012;
+      stamina = Math.max(0, Math.min(100, stamina + (moving ? -8 * dt : 14 * dt)));
+      document.getElementById('st-bar').style.width = stamina + '%';
+
+      // Yağmur
+      const posAttr = rainGeo.getAttribute('position');
+      for (let i = 0; i < rainCount; i++) {
+        let y = posAttr.getY(i) - 24 * dt;
+        if (y < 0) y = 24;
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+
+      // Sığınak yakını atmosfer geçişi
+      const nearShelter = camera.position.z < -12;
+      hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, nearShelter ? 0.18 : 0.95, 0.05);
+      document.getElementById('zone-label').textContent = nearShelter ? 'BÖLGE: KARANLIK SIĞINAK' : 'SOKAK: TERK EDİLMİŞ CADDE';
+
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
