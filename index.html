@@ -3,252 +3,388 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Survival FPS - Gizemli Dünya</title>
+  <title>Son Frekans - Şehir Hayatta Kalma</title>
   <style>
     * { box-sizing: border-box; -webkit-user-select: none; user-select: none; touch-action: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0b0d0e; font-family: system-ui, -apple-system, sans-serif; color: #e8ece8; }
-    #hud-top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; gap: 10px; pointer-events: none; z-index: 10; }
-    .bar-wrap { width: 150px; background: rgba(0,0,0,0.55); border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 6px; font-size: 11px; }
-    .bar { height: 6px; border-radius: 4px; margin-top: 4px; }
-    #hp-bar { width: 100%; background: #c93b3b; }
-    #st-bar { width: 100%; background: #4da36b; }
-    #radio-box { position: fixed; left: 12px; right: 12px; bottom: 132px; background: rgba(12, 16, 14, 0.82); border: 1px solid rgba(130, 210, 140, 0.35); border-left: 4px solid #79e088; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.35; z-index: 10; pointer-events: none; }
-    #radio-freq { color: #79e088; font-weight: 700; font-size: 11px; letter-spacing: 0.6px; margin-bottom: 2px; }
-    #joy-zone { position: fixed; left: 18px; bottom: 18px; width: 108px; height: 108px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); z-index: 12; }
-    #joy-knob { position: absolute; left: 34px; top: 34px; width: 40px; height: 40px; border-radius: 50%; background: rgba(235,240,235,0.45); }
-    #actions { position: fixed; right: 18px; bottom: 22px; display: flex; flex-direction: column; gap: 10px; z-index: 12; }
-    .btn { padding: 12px 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.25); background: rgba(18, 22, 20, 0.82); color: #f1f5f1; font-size: 13px; font-weight: 600; }
-    .btn:active { transform: scale(0.96); background: rgba(90, 120, 95, 0.65); }
-    #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.55); pointer-events: none; z-index: 9; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #090c0b; font-family: system-ui, -apple-system, sans-serif; color: #e8ece8; }
+    #hud-top { position: fixed; top: 10px; left: 10px; right: 10px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 10; }
+    .panel { background: rgba(8, 12, 10, 0.72); border: 1px solid rgba(255,255,255,0.16); border-radius: 8px; padding: 7px 10px; font-size: 11px; }
+    .bar-row { width: 132px; margin-bottom: 5px; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-bg { height: 5px; border-radius: 4px; background: rgba(255,255,255,0.14); overflow: hidden; margin-top: 3px; }
+    #hp-bar { width: 100%; height: 100%; background: #c93b3b; }
+    #st-bar { width: 100%; height: 100%; background: #4da36b; }
+    #quest-box { text-align: right; max-width: 56%; }
+    #quest-title { color: #9be7a8; font-weight: 700; }
+    #zone-label { color: #c7d1c8; margin-top: 2px; }
+    #prompt { position: fixed; left: 50%; top: 58%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.78); border: 1px solid rgba(155,231,168,0.5); padding: 7px 14px; border-radius: 999px; font-size: 12px; display: none; z-index: 11; pointer-events: none; }
+    #radio-box { position: fixed; left: 10px; right: 10px; bottom: 136px; background: rgba(10, 15, 12, 0.86); border: 1px solid rgba(121, 224, 136, 0.35); border-left: 4px solid #79e088; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; line-height: 1.38; z-index: 10; pointer-events: none; }
+    #radio-meta { display: flex; justify-content: space-between; color: #79e088; font-weight: 700; font-size: 10.5px; letter-spacing: 0.5px; margin-bottom: 3px; }
+    #joy-zone { position: fixed; left: 16px; bottom: 16px; width: 108px; height: 108px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.22); z-index: 12; }
+    #joy-knob { position: absolute; left: 34px; top: 34px; width: 40px; height: 40px; border-radius: 50%; background: rgba(235,240,235,0.48); }
+    #actions { position: fixed; right: 16px; bottom: 18px; display: flex; flex-direction: column; gap: 8px; z-index: 12; }
+    .btn { padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.24); background: rgba(16, 21, 18, 0.86); color: #f1f5f1; font-size: 12px; font-weight: 600; }
+    .btn:active { transform: scale(0.96); }
+    #crosshair { position: fixed; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.6); pointer-events: none; z-index: 9; }
+    #start-overlay { position: fixed; inset: 0; background: radial-gradient(circle at center, rgba(22,30,25,0.92), rgba(5,7,6,0.98)); display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 24px; text-align: center; z-index: 30; }
+    #start-overlay h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: 1px; }
+    #start-overlay p { max-width: 360px; color: #b7c4b8; font-size: 13px; line-height: 1.5; margin: 0 0 18px; }
+    #btn-start { padding: 13px 26px; font-size: 14px; border-radius: 12px; border: 1px solid #79e088; background: #1d3b24; color: #eaffed; font-weight: 700; }
   </style>
 </head>
 <body>
+  <div id="start-overlay">
+    <h1>SON FREKANS</h1>
+    <p>Şehir boşaltıldı ama hatlar hâlâ açık. Sol çubukla yürü, sağdan bak; binaların içine girip telsiz kayıtlarını topla.</p>
+    <button id="btn-start">SESİ AÇ VE BAŞLA</button>
+  </div>
+
   <div id="hud-top">
-    <div class="bar-wrap">
-      <div>CAN</div><div id="hp-bar" class="bar"></div>
-      <div style="margin-top:6px;">DAYANIKLILIK</div><div id="st-bar" class="bar"></div>
+    <div class="panel">
+      <div class="bar-row"><div>CAN</div><div class="bar-bg"><div id="hp-bar"></div></div></div>
+      <div class="bar-row"><div>DAYANIKLILIK</div><div class="bar-bg"><div id="st-bar"></div></div></div>
     </div>
-    <div class="bar-wrap" style="width:auto; text-align:right;">
-      <div id="zone-label">SOKAK: TERK EDİLMİŞ CADDE</div>
-      <div id="hint-label" style="color:#b7c4b8; margin-top:4px;">Sağ tarafı sürükle: Bak</div>
+    <div id="quest-box" class="panel">
+      <div id="quest-title">GÖREV 1/4: 5.450 MHz</div>
+      <div id="zone-label">ANA CADDE • 0/2 KAYIT</div>
     </div>
   </div>
 
   <div id="crosshair"></div>
+  <div id="prompt">ETKİLEŞİM</div>
 
   <div id="radio-box">
-    <div id="radio-freq">TELSİZ • 5.450 MHz</div>
-    <div id="radio-text">Helen: Duyuyor musun? Kuzeydeki binanın ışıkları yanıp sönüyor... içeri girmeden önce fenerini kontrol et.</div>
+    <div id="radio-meta">
+      <span id="radio-freq">TELSİZ • 5.450 MHz</span>
+      <span id="radio-prog">İLERLEME: %0</span>
+    </div>
+    <div id="radio-text">Helen: Burada mısın? Kavşaktan sonraki binalarda ışıklar yanıyor. İlk sinyali dinle.</div>
   </div>
 
   <div id="joy-zone"><div id="joy-knob"></div></div>
   <div id="actions">
+    <button id="btn-interact" class="btn">AL / İNCELE</button>
     <button id="btn-light" class="btn">FENER: AÇIK</button>
-    <button id="btn-radio" class="btn">TELSİZ SİNYAL</button>
+    <button id="btn-radio" class="btn">FREKANS TARA</button>
   </div>
 
   <script type="module">
     import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
 
-    const scene = new THREE.Scene();
-    const fogColor = new THREE.Color(0x525c56);
-    scene.background = fogColor;
-    scene.fog = new THREE.FogExp2(0x525c56, 0.024);
+    // --- Web Audio: Yağmur + Telsiz Cızırtısı + Gizemli Darbe ---
+    let audioCtx = null, staticGain = null, rainGain = null;
+    function initAudio() {
+      if (audioCtx) return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
 
-    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 160);
-    camera.position.set(0, 1.7, 36);
+      const bufferSize = audioCtx.sampleRate * 2;
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+
+      const rainSrc = audioCtx.createBufferSource();
+      rainSrc.buffer = noiseBuffer;
+      rainSrc.loop = true;
+      const rainFilter = audioCtx.createBiquadFilter();
+      rainFilter.type = 'bandpass';
+      rainFilter.frequency.value = 1400;
+      rainGain = audioCtx.createGain();
+      rainGain.gain.value = 0.045;
+      rainSrc.connect(rainFilter).connect(rainGain).connect(audioCtx.destination);
+      rainSrc.start();
+
+      const staticSrc = audioCtx.createBufferSource();
+      staticSrc.buffer = noiseBuffer;
+      staticSrc.loop = true;
+      const staticFilter = audioCtx.createBiquadFilter();
+      staticFilter.type = 'highpass';
+      staticFilter.frequency.value = 2200;
+      staticGain = audioCtx.createGain();
+      staticGain.gain.value = 0.0;
+      staticSrc.connect(staticFilter).connect(staticGain).connect(audioCtx.destination);
+      staticSrc.start();
+    }
+
+    function playStaticBurst(duration = 0.25, level = 0.14) {
+      if (!audioCtx || !staticGain) return;
+      const now = audioCtx.currentTime;
+      staticGain.gain.cancelScheduledValues(now);
+      staticGain.gain.setValueAtTime(level, now);
+      staticGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+    }
+
+    function playWhisperTone(freq = 165) {
+      if (!audioCtx) return;
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + 0.9);
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.value = 420;
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.06, now + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0008, now + 0.95);
+      osc.connect(filter).connect(g).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 1.0);
+    }
+
+    // --- Sahne ve Sis ---
+    const scene = new THREE.Scene();
+    const fogColor = new THREE.Color(0x47524c);
+    scene.background = fogColor;
+    scene.fog = new THREE.FogExp2(0x47524c, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 180);
+    camera.position.set(0, 1.7, 46);
 
     const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     document.body.appendChild(renderer.domElement);
 
-    // Işıklar
-    const hemi = new THREE.HemisphereLight(0x9fb0a2, 0x2c3029, 0.95);
+    const hemi = new THREE.HemisphereLight(0x9fb0a2, 0x262b24, 0.9);
     scene.add(hemi);
 
-    const dirLight = new THREE.DirectionalLight(0xd8e2d5, 0.8);
-    dirLight.position.set(25, 45, 20);
+    const dirLight = new THREE.DirectionalLight(0xd5dfd2, 0.75);
+    dirLight.position.set(30, 50, 24);
     scene.add(dirLight);
 
-    // El feneri (FPS kamera ucunda)
-    const flashlight = new THREE.SpotLight(0xfff4d6, 3.2, 42, Math.PI / 6, 0.45, 1.2);
-    flashlight.position.set(0.28, -0.18, 0);
+    // El feneri
+    const flashlight = new THREE.SpotLight(0xfff1cf, 3.8, 46, Math.PI / 6.2, 0.48, 1.25);
+    flashlight.position.set(0.26, -0.18, 0);
     const targetObj = new THREE.Object3D();
-    targetObj.position.set(0.28, -0.25, -10);
+    targetObj.position.set(0.26, -0.25, -12);
     camera.add(flashlight);
     camera.add(targetObj);
     flashlight.target = targetObj;
-    scene.add(camera);
 
-    // Sağ elde basit telsiz modeli
+    // Telsiz modeli
     const radioGroup = new THREE.Group();
-    const radioBody = new THREE.Mesh(
-      new THREE.BoxGeometry(0.14, 0.28, 0.07),
-      new THREE.MeshStandardMaterial({ color: 0x2b302c, roughness: 0.8 })
-    );
-    const radioScreen = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.09, 0.06),
-      new THREE.MeshBasicMaterial({ color: 0x79e088 })
-    );
+    const radioBody = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.07), new THREE.MeshStandardMaterial({ color: 0x252a26, roughness: 0.85 }));
+    const radioScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.09, 0.06), new THREE.MeshBasicMaterial({ color: 0x79e088 }));
     radioScreen.position.set(0, 0.06, 0.036);
-    const antenna = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.008, 0.012, 0.28, 6),
-      new THREE.MeshStandardMaterial({ color: 0x161816 })
-    );
+    const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, 0.28, 6), new THREE.MeshStandardMaterial({ color: 0x151715 }));
     antenna.position.set(0.04, 0.26, 0);
     radioGroup.add(radioBody, radioScreen, antenna);
     radioGroup.position.set(0.38, -0.34, -0.65);
     radioGroup.rotation.set(0.12, -0.25, 0.08);
     camera.add(radioGroup);
+    scene.add(camera);
 
-    // Zemin (cadde + çimenlik)
-    const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(140, 140),
-      new THREE.MeshStandardMaterial({ color: 0x3b4536, roughness: 0.95 })
-    );
+    // Zemin & Cadde + Yan Sokaklar
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 220), new THREE.MeshStandardMaterial({ color: 0x364132, roughness: 0.96 }));
     ground.rotation.x = -Math.PI / 2;
     scene.add(ground);
 
-    const road = new THREE.Mesh(
-      new THREE.PlaneGeometry(11, 120),
-      new THREE.MeshStandardMaterial({ color: 0x343738, roughness: 0.9 })
-    );
-    road.rotation.x = -Math.PI / 2;
-    road.position.y = 0.02;
-    scene.add(road);
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x2f3334, roughness: 0.92 });
+    const mainRoad = new THREE.Mesh(new THREE.PlaneGeometry(12, 160), roadMat);
+    mainRoad.rotation.x = -Math.PI / 2; mainRoad.position.y = 0.02;
+    scene.add(mainRoad);
 
-    // Terk edilmiş binalar
-    const wallMat = new THREE.MeshStandardMaterial({ color: 0x4c524d, roughness: 0.9 });
+    const crossRoad1 = new THREE.Mesh(new THREE.PlaneGeometry(130, 10), roadMat);
+    crossRoad1.rotation.x = -Math.PI / 2; crossRoad1.position.set(0, 0.02, 4);
+    scene.add(crossRoad1);
+
+    const crossRoad2 = new THREE.Mesh(new THREE.PlaneGeometry(130, 10), roadMat);
+    crossRoad2.rotation.x = -Math.PI / 2; crossRoad2.position.set(0, 0.02, -34);
+    scene.add(crossRoad2);
+
     const colliders = [];
-    for (let i = -4; i <= 4; i++) {
-      const hL = 12 + ((Math.abs(i * 7) % 9));
-      const bL = new THREE.Mesh(new THREE.BoxGeometry(12, hL, 11), wallMat);
-      bL.position.set(-13, hL / 2, i * 14);
-      scene.add(bL);
-      colliders.push({ x: bL.position.x, z: bL.position.z, w: 12, d: 11 });
-
-      const hR = 11 + ((Math.abs(i * 5 + 3) % 10));
-      const bR = new THREE.Mesh(new THREE.BoxGeometry(12, hR, 11), wallMat);
-      bR.position.set(13, hR / 2, i * 14);
-      scene.add(bR);
-      colliders.push({ x: bR.position.x, z: bR.position.z, w: 12, d: 11 });
+    function addBox(x, y, z, w, h, d, color = 0x4c534d) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color, roughness: 0.92 }));
+      m.position.set(x, y, z);
+      scene.add(m);
+      colliders.push({ x, z, w, d });
+      return m;
     }
 
-    // Paslı araçlar ve barikatlar
-    const carColors = [0x8b7b2b, 0x5c3a34, 0x3a4d54];
-    for (let i = 0; i < 4; i++) {
-      const car = new THREE.Mesh(
-        new THREE.BoxGeometry(2.3, 1.4, 4.4),
-        new THREE.MeshStandardMaterial({ color: carColors[i % carColors.length], roughness: 0.85 })
+    // Şehir blokları (kavşakları açık bırakarak)
+    const blockCoords = [
+      [-16, 26, 16, 15, 16], [16, 26, 16, 15, 16],
+      [-16, -15, 16, 18, 22], [16, -15, 16, 18, 22],
+      [-38, 24, 15, 13, 18], [38, 24, 15, 13, 18],
+      [-38, -15, 15, 14, 22], [38, -15, 15, 14, 22],
+      [-16, -54, 16, 16, 18], [16, -54, 16, 16, 18]
+    ];
+    blockCoords.forEach(([x, z, w, h, d], idx) => addBox(x, h / 2, z, w, h, d, idx % 2 === 0 ? 0x4a514b : 0x3f4641));
+
+    // Sokak lambaları
+    [[-6.5, 22], [6.5, 10], [-6.5, -12], [6.5, -24]].forEach(([x, z]) => {
+      addBox(x, 2.6, z, 0.25, 5.2, 0.25, 0x262928);
+      const bulb = new THREE.PointLight(0xffcf88, 1.3, 16, 1.8);
+      bulb.position.set(x, 5.1, z);
+      scene.add(bulb);
+    });
+
+    // --- İçine Girilebilir Bina 1: Kırık Camlı Eczane (Batı yan sokak) ---
+    function buildEnterableRoom(cx, cz, w, d, h, doorSide = 'east', lightColor = 0x99d6a3) {
+      const t = 0.8;
+      const mat = 0x383d39;
+      // Arka ve yan duvarlar
+      addBox(cx, h / 2, cz - d / 2, w, h, t, mat);
+      addBox(cx, h / 2, cz + d / 2, w, h, t, mat);
+      if (doorSide !== 'west') addBox(cx - w / 2, h / 2, cz, t, h, d, mat);
+      if (doorSide !== 'east') addBox(cx + w / 2, h / 2, cz, t, h, d, mat);
+      // Kapı açıklığı olan duvar (iki parça)
+      if (doorSide === 'east') {
+        const seg = (d - 3.6) / 2;
+        addBox(cx + w / 2, h / 2, cz - d / 2 + seg / 2, t, h, seg, mat);
+        addBox(cx + w / 2, h / 2, cz + d / 2 - seg / 2, t, h, seg, mat);
+      } else {
+        const seg = (d - 3.6) / 2;
+        addBox(cx - w / 2, h / 2, cz - d / 2 + seg / 2, t, h, seg, mat);
+        addBox(cx - w / 2, h / 2, cz + d / 2 - seg / 2, t, h, seg, mat);
+      }
+      // Tavan
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 1, 0.5, d + 1), new THREE.MeshStandardMaterial({ color: 0x252926 }));
+      roof.position.set(cx, h + 0.25, cz);
+      scene.add(roof);
+
+      const innerLight = new THREE.PointLight(lightColor, 1.4, 12, 1.8);
+      innerLight.position.set(cx, h - 0.8, cz);
+      scene.add(innerLight);
+    }
+
+    buildEnterableRoom(-24, 4, 10, 10, 4.2, 'east', 0x79e088);   // Kayıt #1
+    buildEnterableRoom(24, -34, 11, 11, 4.4, 'west', 0xe09679);  // Kayıt #2
+
+    // İpuçları / Kayıt Objeleri
+    const pickups = [
+      { id: 'rec1', name: 'Kayıt #1: Eczane Bandı', pos: new THREE.Vector3(-25, 1.1, 4), collected: false, msg: 'Helen (5.450): İlk bandı buldun! Saat 03:00’te doğudaki santral kapısı açıldı.' },
+      { id: 'rec2', name: 'Kayıt #2: Santral Anahtarı', pos: new THREE.Vector3(25, 1.1, -34), collected: false, msg: 'Kayıt #2: "Kimse dışarı çıkmasın, ses ışığa geliyor." Çıkış sinyali kilitlendi!' }
+    ];
+    const pickupMeshes = pickups.map(p => {
+      const mesh = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.45, 0),
+        new THREE.MeshBasicMaterial({ color: 0x79e088, wireframe: true })
       );
-      car.position.set(i % 2 === 0 ? -2.2 : 2.3, 0.7, 24 - i * 18);
-      car.rotation.y = (i - 1.5) * 0.14;
-      scene.add(car);
-      colliders.push({ x: car.position.x, z: car.position.z, w: 2.3, d: 4.4 });
-    }
+      mesh.position.copy(p.pos);
+      scene.add(mesh);
+      return mesh;
+    });
 
-    // Karanlık sığınak/bina girişi (kuzeyde)
-    const shelter = new THREE.Mesh(
-      new THREE.BoxGeometry(10, 5, 10),
-      new THREE.MeshStandardMaterial({ color: 0x252826, roughness: 0.95 })
+    // Dolaşan Gölge Varlık (yaklaşınca fısıltı ve hasar)
+    const stalker = new THREE.Mesh(
+      new THREE.CapsuleGeometry(0.45, 1.2, 4, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1b1d1c, roughness: 1 })
     );
-    shelter.position.set(0, 2.5, -24);
-    scene.add(shelter);
+    stalker.position.set(0, 1.05, -18);
+    scene.add(stalker);
 
-    // Yağmur parçacıkları
-    const rainCount = 900;
+    // Yağmur
+    const rainCount = 850;
     const rainGeo = new THREE.BufferGeometry();
     const rainPos = new Float32Array(rainCount * 3);
     for (let i = 0; i < rainCount; i++) {
-      rainPos[i * 3] = (Math.random() - 0.5) * 60;
-      rainPos[i * 3 + 1] = Math.random() * 25;
-      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 60;
+      rainPos[i * 3] = (Math.random() - 0.5) * 70;
+      rainPos[i * 3 + 1] = Math.random() * 24;
+      rainPos[i * 3 + 2] = (Math.random() - 0.5) * 70;
     }
     rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
-    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaab8b2, size: 0.12, transparent: true, opacity: 0.55 }));
+    const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaab8b2, size: 0.12, transparent: true, opacity: 0.5 }));
     scene.add(rain);
 
     // Kontroller
-    let yaw = 0, pitch = 0;
-    let joyX = 0, joyY = 0;
+    let yaw = 0, pitch = 0, joyX = 0, joyY = 0;
     let joyTouchId = null, lookTouchId = null, lastLookX = 0, lastLookY = 0;
-    let flashlightOn = true;
-    let stamina = 100;
+    let flashlightOn = true, hp = 100, stamina = 100, stalkerCooldown = 0;
+    let freqIdx = 0;
 
     const joyZone = document.getElementById('joy-zone');
     const joyKnob = document.getElementById('joy-knob');
-
-    joyZone.addEventListener('touchstart', (e) => {
-      const t = e.changedTouches[0];
-      joyTouchId = t.identifier;
-    }, { passive: false });
-
+    joyZone.addEventListener('touchstart', (e) => { joyTouchId = e.changedTouches[0].identifier; }, { passive: false });
     window.addEventListener('touchstart', (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier !== joyTouchId && t.clientX > window.innerWidth * 0.35 && lookTouchId === null) {
-          lookTouchId = t.identifier;
-          lastLookX = t.clientX;
-          lastLookY = t.clientY;
+          lookTouchId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY;
         }
       }
     }, { passive: false });
-
     window.addEventListener('touchmove', (e) => {
       for (const t of e.changedTouches) {
         if (t.identifier === joyTouchId) {
           const r = joyZone.getBoundingClientRect();
-          const cx = r.left + r.width / 2;
-          const cy = r.top + r.height / 2;
-          let dx = t.clientX - cx;
-          let dy = t.clientY - cy;
-          const maxR = 36;
-          const dist = Math.hypot(dx, dy);
-          if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
-          joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-          joyX = dx / maxR;
-          joyY = dy / maxR;
+          let dx = t.clientX - (r.left + r.width / 2), dy = t.clientY - (r.top + r.height / 2);
+          const maxR = 36, dist = Math.hypot(dx, dy);
+          if (dist > maxR) { dx = dx / dist * maxR; dy = dy / dist * maxR; }
+          joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+          joyX = dx / maxR; joyY = dy / maxR;
         } else if (t.identifier === lookTouchId) {
-          const dx = t.clientX - lastLookX;
-          const dy = t.clientY - lastLookY;
-          lastLookX = t.clientX;
-          lastLookY = t.clientY;
-          yaw -= dx * 0.0055;
-          pitch = Math.max(-1.1, Math.min(1.1, pitch - dy * 0.0045));
+          yaw -= (t.clientX - lastLookX) * 0.0055;
+          pitch = Math.max(-1.1, Math.min(1.1, pitch - (t.clientY - lastLookY) * 0.0045));
+          lastLookX = t.clientX; lastLookY = t.clientY;
         }
       }
     }, { passive: false });
-
     const endTouch = (e) => {
       for (const t of e.changedTouches) {
-        if (t.identifier === joyTouchId) {
-          joyTouchId = null; joyX = 0; joyY = 0;
-          joyKnob.style.transform = 'translate(0px, 0px)';
-        }
+        if (t.identifier === joyTouchId) { joyTouchId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0,0)'; }
         if (t.identifier === lookTouchId) lookTouchId = null;
       }
     };
-    window.addEventListener('touchend', endTouch);
-    window.addEventListener('touchcancel', endTouch);
+    window.addEventListener('touchend', endTouch); window.addEventListener('touchcancel', endTouch);
 
-    // Butonlar
+    document.getElementById('btn-start').addEventListener('click', () => {
+      initAudio();
+      playStaticBurst(0.3, 0.12);
+      document.getElementById('start-overlay').style.display = 'none';
+    });
+
     const btnLight = document.getElementById('btn-light');
     btnLight.addEventListener('click', () => {
       flashlightOn = !flashlightOn;
-      flashlight.intensity = flashlightOn ? 3.2 : 0;
+      flashlight.intensity = flashlightOn ? 3.8 : 0;
       btnLight.textContent = flashlightOn ? 'FENER: AÇIK' : 'FENER: KAPALI';
+      playStaticBurst(0.06, 0.05);
     });
 
-    const lines = [
-      'Helen: Sesimi alıyor musun? Kavşaktan sonra sessiz kal.',
-      'Telsiz (5.450): Hareket algılandı. Sığınak kapısına yaklaşma.',
-      'James: Batarya azalıyor... bir sonraki adımda ne var?'
+    const frequencies = [
+      ['5.450 MHz', 'Helen: Batıdaki kırık camlı binaya gir. İlk kaydı bul.'],
+      ['6.120 MHz', 'Statik: ...adımlar... kuzey kavşağında bir şey bekliyor...'],
+      ['7.880 MHz', 'Santral: Doğu sokağındaki 2. kayıt şifreli tahliye hattını açar.']
     ];
-    let lineIdx = 0;
     document.getElementById('btn-radio').addEventListener('click', () => {
-      lineIdx = (lineIdx + 1) % lines.length;
-      document.getElementById('radio-text').textContent = lines[lineIdx];
+      freqIdx = (freqIdx + 1) % frequencies.length;
+      const [f, txt] = frequencies[freqIdx];
+      document.getElementById('radio-freq').textContent = `TELSİZ • ${f}`;
+      document.getElementById('radio-text').textContent = txt;
+      playStaticBurst(0.28, 0.15);
     });
+
+    function getNearestPickup() {
+      for (let i = 0; i < pickups.length; i++) {
+        if (!pickups[i].collected && camera.position.distanceTo(pickups[i].pos) < 3.4) return i;
+      }
+      return -1;
+    }
+
+    function updateProgressUI() {
+      const count = pickups.filter(p => p.collected).length;
+      const pct = Math.round((count / pickups.length) * 100);
+      document.getElementById('radio-prog').textContent = `İLERLEME: %${pct}`;
+      if (count === 0) document.getElementById('quest-title').textContent = 'GÖREV 1/4: 5.450 MHz';
+      else if (count === 1) document.getElementById('quest-title').textContent = 'GÖREV 2/4: SANTRAL KAYDI';
+      else document.getElementById('quest-title').textContent = 'GÖREV TAMAM: ÇIKIŞ AÇIK';
+      document.getElementById('zone-label').textContent = `${currentZone} • ${count}/2 KAYIT`;
+    }
+
+    function interact() {
+      const idx = getNearestPickup();
+      if (idx === -1) return;
+      const p = pickups[idx];
+      p.collected = true;
+      pickupMeshes[idx].visible = false;
+      document.getElementById('radio-text').textContent = p.msg;
+      playWhisperTone(190);
+      playStaticBurst(0.22, 0.12);
+      updateProgressUI();
+    }
+    document.getElementById('btn-interact').addEventListener('click', interact);
 
     function hitsCollider(nx, nz) {
       const r = 0.65;
@@ -258,19 +394,20 @@
       return false;
     }
 
+    let currentZone = 'ANA CADDE';
     const clock = new THREE.Clock();
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
 
-      const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
-      camera.quaternion.setFromEuler(euler);
+      camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'));
 
       const moving = Math.hypot(joyX, joyY) > 0.08;
-      const speed = moving ? 6.2 : 0;
+      const speed = moving ? 6.5 : 0;
       const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-
       const moveVec = new THREE.Vector3()
         .addScaledVector(forward, -joyY * speed * dt)
         .addScaledVector(right, joyX * speed * dt);
@@ -280,27 +417,65 @@
       if (!hitsCollider(nx, camera.position.z)) camera.position.x = nx;
       if (!hitsCollider(camera.position.x, nz)) camera.position.z = nz;
 
-      // Adım sallanması & dayanıklılık
-      const t = clock.elapsedTime;
-      camera.position.y = 1.7 + (moving ? Math.sin(t * 11) * 0.06 : 0);
-      radioGroup.position.y = -0.34 + Math.sin(t * 2.2) * 0.012;
-      stamina = Math.max(0, Math.min(100, stamina + (moving ? -8 * dt : 14 * dt)));
+      camera.position.y = 1.7 + (moving ? Math.sin(t * 11) * 0.055 : 0);
+      radioGroup.position.y = -0.34 + Math.sin(t * 2.3) * 0.012;
+      stamina = Math.max(0, Math.min(100, stamina + (moving ? -7 * dt : 15 * dt)));
       document.getElementById('st-bar').style.width = stamina + '%';
+
+      // Bina içi / dış mekan geçişi
+      const inWestRoom = Math.abs(camera.position.x + 24) < 4.5 && Math.abs(camera.position.z - 4) < 4.5;
+      const inEastRoom = Math.abs(camera.position.x - 24) < 5 && Math.abs(camera.position.z + 34) < 5;
+      const indoors = inWestRoom || inEastRoom;
+      currentZone = inWestRoom ? 'ECZANE İÇİ' : inEastRoom ? 'SANTRAL İÇİ' : 'ŞEHİR SOKAKLARI';
+      hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, indoors ? 0.16 : 0.9, 0.06);
+      if (rainGain) rainGain.gain.value = indoors ? 0.01 : 0.045;
+
+      // Yakınlaşan gölge varlık
+      const toPlayer = new THREE.Vector3().subVectors(camera.position, stalker.position);
+      toPlayer.y = 0;
+      const dist = toPlayer.length();
+      if (dist > 2.2 && dist < 48) {
+        toPlayer.normalize();
+        stalker.position.addScaledVector(toPlayer, 2.1 * dt);
+      }
+      stalker.position.y = 1.05 + Math.sin(t * 4) * 0.08;
+      stalkerCooldown = Math.max(0, stalkerCooldown - dt);
+      if (dist < 2.6 && stalkerCooldown === 0) {
+        hp = Math.max(0, hp - 18);
+        stalkerCooldown = 1.8;
+        playWhisperTone(110);
+        playStaticBurst(0.35, 0.22);
+        document.getElementById('radio-text').textContent = 'UYARI: Yakınında bir gölge var! Feneri kapatıp uzaklaş.';
+      }
+      if (staticGain && dist < 14) {
+        staticGain.gain.value = Math.max(staticGain.gain.value, (1 - dist / 14) * 0.08);
+      } else if (staticGain) {
+        staticGain.gain.value = THREE.MathUtils.lerp(staticGain.gain.value, 0, 0.05);
+      }
+
+      document.getElementById('hp-bar').style.width = hp + '%';
+
+      // Objeler & etkileşim istemi
+      pickupMeshes.forEach((m, i) => { if (!pickups[i].collected) { m.rotation.y += dt * 1.4; m.position.y = pickups[i].pos.y + Math.sin(t * 2.5 + i) * 0.12; } });
+      const nearIdx = getNearestPickup();
+      const promptEl = document.getElementById('prompt');
+      if (nearIdx !== -1) {
+        promptEl.textContent = `AL: ${pickups[nearIdx].name}`;
+        promptEl.style.display = 'block';
+      } else {
+        promptEl.style.display = 'none';
+      }
 
       // Yağmur
       const posAttr = rainGeo.getAttribute('position');
       for (let i = 0; i < rainCount; i++) {
-        let y = posAttr.getY(i) - 24 * dt;
+        let y = posAttr.getY(i) - 25 * dt;
         if (y < 0) y = 24;
         posAttr.setY(i, y);
       }
       posAttr.needsUpdate = true;
 
-      // Sığınak yakını atmosfer geçişi
-      const nearShelter = camera.position.z < -12;
-      hemi.intensity = THREE.MathUtils.lerp(hemi.intensity, nearShelter ? 0.18 : 0.95, 0.05);
-      document.getElementById('zone-label').textContent = nearShelter ? 'BÖLGE: KARANLIK SIĞINAK' : 'SOKAK: TERK EDİLMİŞ CADDE';
-
+      updateProgressUI();
       renderer.render(scene, camera);
     }
     animate();
